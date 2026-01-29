@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MB Topper AI</title>
+
+<script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+<style>
+body{
+  margin:0;
+  background:#000;
+  color:#fff;
+  font-family:Segoe UI,Arial;
+}
+.header{
+  padding:15px;
+  border-bottom:1px solid #333;
+  text-align:center;
+  font-weight:bold;
+}
+.chat{
+  height:75vh;
+  overflow-y:auto;
+  padding:15px;
+}
+.user{
+  text-align:right;
+  margin:10px 0;
+  color:#0f0;
+}
+.ai{
+  text-align:left;
+  margin:10px 0;
+  color:#ddd;
+}
+.footer{
+  display:flex;
+  gap:10px;
+  padding:10px;
+  border-top:1px solid #333;
+}
+input{
+  flex:1;
+  padding:10px;
+  background:#111;
+  border:none;
+  color:#fff;
+}
+button{
+  padding:10px 15px;
+  background:#10a37f;
+  border:none;
+  font-weight:bold;
+  cursor:pointer;
+}
+</style>
+</head>
+
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const {useState,useEffect,useRef} = React;
+
+function App(){
+  const [messages,setMessages] = useState([
+    {
+      role:"system",
+      content:"Tum ek AI Tutor ho. Hindi aur Hinglish samajhte ho. Simple examples ke saath jawab do."
+    }
+  ]);
+  const [input,setInput] = useState("");
+  const chatRef = useRef();
+
+  useEffect(()=>{
+    chatRef.current.scrollTop = chatRef.current.scrollHeight;
+  },[messages]);
+
+  async function send(){
+    if(!input.trim()) return;
+
+    const userMsg = { role:"user", content:input };
+    const newHistory = [...messages, userMsg];
+
+    setMessages(newHistory);
+    setInput("");
+
+    const loading = { role:"assistant", content:"Soch raha hoon..." };
+    setMessages(m => [...m, loading]);
+
+    try{
+      const res = await fetch("/.netlify/functions/chat",{
+        method:"POST",
+        headers:{ "Content-Type":"application/json" },
+        body: JSON.stringify({
+          memory: newHistory
+        })
+      });
+
+      const data = await res.json();
+
+      setMessages(m => [
+        ...newHistory,
+        { role:"assistant", content:data.reply }
+      ]);
+
+    }catch(e){
+      setMessages(m => [
+        ...newHistory,
+        { role:"assistant", content:"Server error" }
+      ]);
+    }
+  }
+
+  return(
+    <div>
+      <div className="header">🤖 MB Topper AI</div>
+
+      <div className="chat" ref={chatRef}>
+        {messages.filter(m=>m.role!=="system").map((m,i)=>(
+          <div key={i} className={m.role==="user"?"user":"ai"}>
+            {m.content}
+          </div>
+        ))}
+      </div>
+
+      <div className="footer">
+        <input
+          value={input}
+          onChange={e=>setInput(e.target.value)}
+          onKeyDown={e=>e.key==="Enter" && send()}
+          placeholder="Message MB Topper"
+        />
+        <button onClick={send}>Send</button>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+  </html>
